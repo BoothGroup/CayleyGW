@@ -13,20 +13,23 @@ energy,
 
 .. math::
 
-   E_{GM} = 2 \sum_{E_n < \mu} \sum_{d_x \ge \mu}
-            \frac{|\psi_n^\dagger W_x|^2}{E_n - d_x},
+   E_{GM} = \frac{1}{2\pi} \int_{-\infty}^{\infty} d\omega\,
+            \mathrm{Tr}\left[\Sigma_c(\mu + i\omega)\, G(\mu + i\omega)\right]
+          = \sum_{E_n < \mu} \sum_{d_x \ge \mu}
+            \frac{|\psi_n^\dagger W_x|^2}{E_n - d_x}
+          + \sum_{E_n \ge \mu} \sum_{d_x < \mu}
+            \frac{|\psi_n^\dagger W_x|^2}{d_x - E_n},
 
 where :math:`d_x` and :math:`W_x` are the self-energy poles and couplings of
-both sectors. This is the contraction of the occupied Green's function with the
-virtual self-energy, counted twice, which is what ``energy.galitskii_migdal(gf, se)``
-of ``momentGW`` returns for the same Green's function and self-energy. For the
-mean-field Green's function it equals the frequency integral of
-:math:`\mathrm{Tr}[\Sigma_c G]`. For the Dyson Green's function used here the
-integral is the mean of this sum and the matching sum over the states at or
-above :math:`\mu` and the poles below it, and the two sums are not equal.
-Every pole is used whatever its weight and nothing is renormalized, so one-shot
-:math:`G_0W_0` does not return the reference's electron number. All energies are
-in Hartree.
+both sectors and :math:`G` is the Dyson Green's function. The first sum
+contracts the occupied Green's function with the virtual self-energy and the
+second the virtual Green's function with the occupied self-energy. For the
+mean-field Green's function the two are equal and the integral is twice the
+first, which is what ``energy.galitskii_migdal`` of ``momentGW`` returns; for
+the Dyson Green's function they differ and the integral is their sum. Every
+pole is used whatever its weight and nothing is renormalized, so one-shot
+:math:`G_0W_0` does not return the reference's electron number. All energies
+are in Hartree.
 """
 
 from __future__ import annotations
@@ -39,6 +42,7 @@ from .._helpers.errors import ValidationError
 from .._helpers.tools.energy import (
     _hartree_fock_energy,
     _occupied_dyson_orbitals,
+    _pole_contraction,
     _resolved_chemical_potential,
 )
 from .._helpers.validate import ComplexArray, _check
@@ -103,10 +107,13 @@ def galitskii_migdal_energy(
 ) -> float:
     """Return the Galitskii-Migdal correlation energy of a restricted Dyson spectrum.
 
-    The energy is twice the contraction of the Dyson orbitals below the
-    chemical potential with the self-energy poles at or above it. It is a
-    correlation energy, not a total energy; :func:`calculate_total_energy` adds
-    the Hartree-Fock functional of the same density matrix.
+    The energy is the contraction of the Dyson orbitals below the chemical
+    potential with the self-energy poles at or above it, plus that of the
+    orbitals at or above it with the poles below. Only the occupation of the
+    states decides it: a pole can be counted on either side, since its
+    contraction with all the states sums to zero. It is a correlation energy,
+    not a total energy; :func:`calculate_total_energy` adds the Hartree-Fock
+    functional of the same density matrix.
 
     Args:
         spectrum: Result of :func:`diagonalize_upfolded`.
@@ -127,21 +134,22 @@ def galitskii_migdal_energy(
         raise ValidationError("spectrum must be a DysonSpectrum")
     block = _check.positive_integer(block_size, "block_size")
     mu = _resolved_chemical_potential(spectrum, chemical_potential)
-    energies, orbitals = _occupied_dyson_orbitals(spectrum, mu)
     problem = spectrum.problem
+    energies = np.asarray(spectrum.energies)
+    orbitals = np.asarray(spectrum.eigenvectors)[problem.physical_slice]
     poles = np.concatenate([np.asarray(problem.hole.poles), np.asarray(problem.particle.poles)])
     couplings = np.column_stack(
         [np.asarray(problem.hole.couplings), np.asarray(problem.particle.couplings)]
     )
+    occupied = energies < mu
     virtual = poles >= mu
-    poles, couplings = poles[virtual], couplings[:, virtual]
-    result = 0.0
-    for start in range(0, poles.size, block):
-        stop = start + block
-        overlaps = couplings[:, start:stop].conj().T @ orbitals
-        denominators = energies[None, :] - poles[start:stop, None]
-        result += float(np.sum(np.abs(overlaps) ** 2 / denominators))
-    return 2.0 * result
+    removal = _pole_contraction(
+        energies[occupied], orbitals[:, occupied], poles[virtual], couplings[:, virtual], block
+    )
+    addition = _pole_contraction(
+        energies[~occupied], orbitals[:, ~occupied], poles[~virtual], couplings[:, ~virtual], block
+    )
+    return removal - addition
 
 
 def calculate_total_energy(

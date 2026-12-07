@@ -35,6 +35,24 @@ def _occupied_dyson_orbitals(
     return np.asarray(spectrum.energies)[occupied], orbitals
 
 
+def _pole_contraction(
+    energies: FloatArray,
+    orbitals: ComplexArray,
+    poles: FloatArray,
+    couplings: ComplexArray,
+    block: int,
+) -> float:
+    """Return the sum of ``|W_x^dagger psi_n|^2 / (E_n - d_x)`` over the states and poles given."""
+
+    result = 0.0
+    for start in range(0, poles.size, block):
+        stop = start + block
+        overlaps = couplings[:, start:stop].conj().T @ orbitals
+        denominators = energies[None, :] - poles[start:stop, None]
+        result += float(np.sum(np.abs(overlaps) ** 2 / denominators))
+    return result
+
+
 def _hartree_fock_energy(
     mean_field: Any, density: ComplexArray, problem: UpfoldedDysonHamiltonian
 ) -> tuple[float, int]:

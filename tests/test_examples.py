@@ -232,8 +232,8 @@ def test_total_energy_and_electron_number_converge_to_the_exact_ones(capsys) -> 
     assert "Results: H2O/cc-pvdz G0W0@RHF electron number and total energy" in out
     assert abs(_value_after(out, "mean-field energy") + 76.02677) < 1.0e-4
     assert abs(_value_after(out, "electron number") - 10.00166) < 1.0e-4
-    assert abs(_value_after(out, "Galitskii-Migdal energy") + 0.40903) < 1.0e-4
-    assert abs(_value_after(out, "total energy") + 76.25465) < 1.0e-4
+    assert abs(_value_after(out, "Galitskii-Migdal energy") + 0.41189) < 1.0e-4
+    assert abs(_value_after(out, "total energy") + 76.25751) < 1.0e-4
     rows = {}
     for line in out.splitlines():
         match = re.match(r"^  (\d)\s+(\d+\.\d+)\s+(\S+)\s+(-\d+\.\d+)\s+(-?\d+\.\d+)$", line)

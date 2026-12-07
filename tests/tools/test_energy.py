@@ -70,20 +70,43 @@ def test_density_and_energy_match_explicit_residue_sums() -> None:
     assert count == pytest.approx(np.trace(expected).real, abs=1.0e-14)
     assert count == pytest.approx(2.0 * spectrum.physical_weight_below(0.0), abs=1.0e-14)
 
-    # Twice the occupied Green's function against the particle self-energy poles.
-    explicit = 2.0 * sum(
+    # The occupied Green's function against the particle self-energy poles, and the
+    # unoccupied Green's function against the hole self-energy poles.
+    removal = sum(
         abs(np.vdot(orbitals[:, n], problem.particle.couplings[:, x])) ** 2
         / (energies[n] - problem.particle.poles[x])
         for n in occupied
         for x in range(2)
     )
-    assert explicit < 0.0
+    addition = sum(
+        abs(np.vdot(orbitals[:, n], problem.hole.couplings[:, x])) ** 2
+        / (problem.hole.poles[x] - energies[n])
+        for n in np.flatnonzero(energies >= 0.0)
+        for x in range(2)
+    )
+    assert removal < 0.0 and addition < 0.0 and abs(removal - addition) > 1.0e-3
+    explicit = removal + addition
+
+    # The same number is the integral of the self-energy with the Green's function
+    # along the imaginary axis through the chemical potential.
+    def integrand(t):
+        z = 1j * np.tan(t)
+        sigma = sum(
+            (source.couplings / (z - source.poles)) @ source.couplings.conj().T
+            for source in (problem.hole, problem.particle)
+        )
+        green = (orbitals / (z - energies)) @ orbitals.conj().T
+        return float(np.trace(sigma @ green).real) / np.cos(t) ** 2
+
+    nodes, weights = np.polynomial.legendre.leggauss(400)
+    integral = 0.25 * sum(w * integrand(0.5 * np.pi * x) for x, w in zip(nodes, weights))
+    assert integral == pytest.approx(explicit, abs=1.0e-10)
     for block_size in (1, 2, 256):
         energy = galitskii_migdal_energy(spectrum, chemical_potential=0.0, block_size=block_size)
         assert energy == pytest.approx(explicit, abs=1.0e-14)
 
 
-def test_states_and_poles_at_the_chemical_potential_follow_the_convention() -> None:
+def test_states_at_the_chemical_potential_are_unoccupied_and_poles_count_on_either_side() -> None:
     # A state at the chemical potential is not occupied.
     empty = np.empty((2, 0), dtype=np.complex128)
     bare = UpfoldedDysonHamiltonian(
@@ -97,27 +120,43 @@ def test_states_and_poles_at_the_chemical_potential_follow_the_convention() -> N
         2.0, abs=1.0e-14
     )
 
-    # A pole at the chemical potential counts, and so does a pole of the hole sector.
     problem = _coupled_problem()
     spectrum = diagonalize_upfolded(problem, verbose=0)
-    mu = float(problem.hole.poles[1])
     energies = np.asarray(spectrum.energies)
     orbitals = np.asarray(spectrum.eigenvectors)[problem.physical_slice]
-    occupied = np.flatnonzero(energies < mu)
-    sources = [(problem.hole, 1), (problem.particle, 0), (problem.particle, 1)]
-    terms = [
-        2.0
-        * sum(
-            abs(np.vdot(orbitals[:, n], source.couplings[:, x])) ** 2
-            / (energies[n] - source.poles[x])
-            for n in occupied
+    poles = np.concatenate([problem.hole.poles, problem.particle.poles])
+    couplings = np.column_stack([problem.hole.couplings, problem.particle.couplings])
+    overlaps = np.abs(couplings.conj().T @ orbitals) ** 2
+
+    def explicit(occupied, virtual):
+        removal = overlaps[np.ix_(virtual, occupied)] / (
+            energies[occupied][None, :] - poles[virtual][:, None]
         )
-        for source, x in sources
-    ]
-    assert abs(terms[0]) > 1.0e-3
+        addition = overlaps[np.ix_(~virtual, ~occupied)] / (
+            poles[~virtual][:, None] - energies[~occupied][None, :]
+        )
+        return float(removal.sum() + addition.sum())
+
+    # A state at the chemical potential is not occupied in the energy either.
+    mu = float(energies[2])
+    assert energies[0] < mu < energies[-1]
+    expected = explicit(energies < mu, poles >= mu)
+    assert abs(expected - explicit(energies <= mu, poles >= mu)) > 1.0e-3
     assert galitskii_migdal_energy(spectrum, chemical_potential=mu) == pytest.approx(
-        sum(terms), abs=1.0e-14
+        expected, abs=1.0e-13
     )
+
+    # A pole can be counted on either side of the chemical potential: its contraction with
+    # all the states sums to zero. Only the occupation of the states decides the energy.
+    pole = float(problem.hole.poles[1])
+    just_above = float(np.nextafter(pole, np.inf))
+    assert not np.any((energies >= pole) & (energies < just_above))
+    at_the_pole = galitskii_migdal_energy(spectrum, chemical_potential=pole)
+    assert at_the_pole == pytest.approx(explicit(energies < pole, poles >= pole), abs=1.0e-13)
+    assert at_the_pole == pytest.approx(
+        galitskii_migdal_energy(spectrum, chemical_potential=just_above), abs=1.0e-12
+    )
+    assert np.max(np.abs(np.sum(overlaps / (energies[None, :] - poles[:, None]), axis=1))) < 1.0e-12
 
 
 def test_a_unitary_change_of_the_physical_basis_rotates_the_density_only() -> None:
