@@ -52,8 +52,8 @@ CAPTURE = bool(os.environ.get("CAYLEYGW_REGRESSION_CAPTURE"))
 
 #: Weighted realized pole energies in Hartree; machines move them far less, regressions more.
 REALIZED_ENERGY = 1.0e-6
-#: Physical weights of realized poles.
-REALIZED_WEIGHT = 1.0e-6
+#: Physical weights of realized poles; roundoff moves the third EA of H2O/PBE at order 8 by 2e-6.
+REALIZED_WEIGHT = 1.0e-5
 #: Quantities reached by sums and eigensolves only: mu, the bounds, the ellipse, exact poles.
 DETERMINISTIC = 1.0e-8
 #: Relative agreement of moment norms between machines.
@@ -231,6 +231,8 @@ def _mean_field(name: str, basis: str, reference: str, density_fit: bool):
         mf = dft.RKS(molecule)
         mf.xc = reference
         mf.grids.level = 3
+        # At the default, 1e-6, a machine can stop a cycle early and move mu past DETERMINISTIC.
+        mf.conv_tol_grad = 1.0e-8
     if density_fit:
         mf = mf.density_fit()
     mf.conv_tol = 1.0e-12

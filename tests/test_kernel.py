@@ -154,7 +154,7 @@ def test_density_fitted_restricted_workflow_matches_dense_df_oracle(
     np.testing.assert_allclose(
         hamiltonian.static_correction,
         exact.static_correction,
-        atol=0.0,
+        atol=1.0e-12,  # two evaluations of one potential; they differ by roundoff
         rtol=0.0,
     )
     frequencies = np.asarray([-1.0 + 0.4j, 0.1 + 0.7j, 1.5 + 0.3j])
