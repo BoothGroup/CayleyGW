@@ -34,7 +34,7 @@ PUBLIC_NAMES = {
 
 
 def test_version_and_public_exports() -> None:
-    assert cayleygw.__version__ == "1.0.0"
+    assert cayleygw.__version__ == "1.0.1"
     assert len(cayleygw.__all__) == len(set(cayleygw.__all__))
     assert set(cayleygw.__all__) == PUBLIC_NAMES
     for name in cayleygw.__all__:
