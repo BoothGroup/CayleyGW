@@ -83,6 +83,43 @@ def test_density_and_energy_match_explicit_residue_sums() -> None:
         assert energy == pytest.approx(explicit, abs=1.0e-14)
 
 
+def test_states_and_poles_at_the_chemical_potential_follow_the_convention() -> None:
+    # A state at the chemical potential is not occupied.
+    empty = np.empty((2, 0), dtype=np.complex128)
+    bare = UpfoldedDysonHamiltonian(
+        np.diag([-1.0, 0.5]).astype(np.complex128),
+        sector_source(Sector.HOLE, [], empty),
+        sector_source(Sector.PARTICLE, [], empty),
+    )
+    levels = diagonalize_upfolded(bare, verbose=0)
+    at_the_upper_level = float(np.asarray(levels.energies)[1])
+    assert electron_number(levels, chemical_potential=at_the_upper_level) == pytest.approx(
+        2.0, abs=1.0e-14
+    )
+
+    # A pole at the chemical potential counts, and so does a pole of the hole sector.
+    problem = _coupled_problem()
+    spectrum = diagonalize_upfolded(problem, verbose=0)
+    mu = float(problem.hole.poles[1])
+    energies = np.asarray(spectrum.energies)
+    orbitals = np.asarray(spectrum.eigenvectors)[problem.physical_slice]
+    occupied = np.flatnonzero(energies < mu)
+    sources = [(problem.hole, 1), (problem.particle, 0), (problem.particle, 1)]
+    terms = [
+        2.0
+        * sum(
+            abs(np.vdot(orbitals[:, n], source.couplings[:, x])) ** 2
+            / (energies[n] - source.poles[x])
+            for n in occupied
+        )
+        for source, x in sources
+    ]
+    assert abs(terms[0]) > 1.0e-3
+    assert galitskii_migdal_energy(spectrum, chemical_potential=mu) == pytest.approx(
+        sum(terms), abs=1.0e-14
+    )
+
+
 def test_a_unitary_change_of_the_physical_basis_rotates_the_density_only() -> None:
     rng = np.random.default_rng(42)
     rotation, _ = np.linalg.qr(rng.normal(size=(2, 2)) + 1j * rng.normal(size=(2, 2)))
@@ -171,6 +208,17 @@ def test_invalid_inputs_are_refused(water_rhf) -> None:
             galitskii_migdal_energy(spectrum, chemical_potential=0.0, block_size=block_size)
     with pytest.raises(ValidationError, match="orbitals of mean_field"):
         calculate_total_energy(spectrum, water_rhf, chemical_potential=0.0)
+    empty = np.empty((3, 0), dtype=np.complex128)
+    out_of_range = UpfoldedDysonHamiltonian(
+        np.diag(water_rhf.mo_energy[:3]),
+        sector_source(Sector.HOLE, [], empty),
+        sector_source(Sector.PARTICLE, [], empty),
+        mo_indices=(0, 1, 99),
+    )
+    with pytest.raises(ValidationError, match="orbitals of mean_field"):
+        calculate_total_energy(
+            diagonalize_upfolded(out_of_range, verbose=0), water_rhf, chemical_potential=0.0
+        )
     with pytest.raises(ValidationError, match="doubly occupied"):
         calculate_total_energy(
             _source_free_spectrum(water_rhf, positions=range(6)), water_rhf, chemical_potential=0.0
