@@ -65,10 +65,11 @@ def _hartree_fock_energy(
     full = np.zeros((nmo, nmo), dtype=np.complex128)
     full[np.ix_(indices, indices)] = density
     full[frozen, frozen] = 2.0
-    density_ao = coefficients @ full @ coefficients.T
-    if float(np.max(np.abs(density_ao.imag))) > limits.RELATIVE_TOLERANCE:
-        raise ValidationError("the density matrix is not real in the atomic-orbital basis")
-    density_ao = np.ascontiguousarray(density_ao.real)
+    # The complex conjugate of a realization conserves the same moments, and the real
+    # part is the mean of the two densities. The imaginary part enters only squared.
+    if float(np.linalg.norm(density.imag)) > limits.DENSITY_IMAGINARY_TOLERANCE:
+        raise ValidationError("the density matrix is not real")
+    density_ao = coefficients @ full.real @ coefficients.T
     core = np.asarray(mean_field.get_hcore())
     coulomb, exchange = mean_field.get_jk(mean_field.mol, density_ao)
     fock = core + coulomb - 0.5 * exchange

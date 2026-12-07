@@ -7,7 +7,7 @@ import copy
 import numpy as np
 import pytest
 from conftest import sector_source
-from pyscf import scf
+from pyscf import dft, scf
 
 from cayleygw import (
     CayleyGW,
@@ -193,3 +193,56 @@ def test_a_mean_field_the_spectrum_was_not_built_from_is_refused(water_rhf) -> N
     phased.mo_coeff = np.exp(0.3j) * water_rhf.mo_coeff
     with pytest.raises(ValidationError, match="complex orbitals"):
         calculate_total_energy(spectrum, phased, chemical_potential=0.0)
+
+
+def _one_pole_spectrum(mean_field, imaginary):
+    """Return the spectrum of one particle pole coupled to two orbitals with a relative phase."""
+
+    n = mean_field.mo_energy.size
+    coupling = np.zeros((n, 1), dtype=np.complex128)
+    coupling[3:5, 0] = 0.3, 0.3 + 1j * imaginary
+    problem = UpfoldedDysonHamiltonian(
+        np.diag(mean_field.mo_energy),
+        sector_source(Sector.HOLE, [], np.empty((n, 0), dtype=np.complex128)),
+        sector_source(Sector.PARTICLE, [2.0], coupling),
+    )
+    return diagonalize_upfolded(problem, verbose=0)
+
+
+@pytest.mark.pyscf
+def test_a_small_imaginary_part_of_the_density_is_dropped(water_rhf) -> None:
+    # A Toeplitz sector with a partly determined terminal block leaves an imaginary part of
+    # this size. The conjugate spectrum is as valid, and the two must give one energy.
+    spectrum = _one_pole_spectrum(water_rhf, 1.0e-6)
+    imaginary = np.linalg.norm(density_matrix(spectrum, chemical_potential=0.0).imag)
+    assert 1.0e-8 < imaginary < 1.0e-6
+    result = calculate_total_energy(spectrum, water_rhf, chemical_potential=0.0)
+    conjugate = calculate_total_energy(
+        _one_pole_spectrum(water_rhf, -1.0e-6), water_rhf, chemical_potential=0.0
+    )
+    real = calculate_total_energy(
+        _one_pole_spectrum(water_rhf, 0.0), water_rhf, chemical_potential=0.0
+    )
+    assert result.total == pytest.approx(conjugate.total, abs=1.0e-12)
+    assert result.total == pytest.approx(real.total, abs=1.0e-9)
+    assert result.total != real.total
+
+
+@pytest.mark.pyscf
+def test_a_complex_density_is_refused(water_rhf) -> None:
+    with pytest.raises(ValidationError, match="not real"):
+        calculate_total_energy(
+            _one_pole_spectrum(water_rhf, 0.3), water_rhf, chemical_potential=0.0
+        )
+
+
+@pytest.mark.pyscf
+def test_a_kohn_sham_reference_gives_its_own_hartree_fock_functional(water_rhf) -> None:
+    # Hartree-Fock exchange and the mean field's own fitted integrals, not its functional.
+    mean_field = dft.RKS(water_rhf.mol, xc="pbe").density_fit().run(verbose=0)
+    result = calculate_total_energy(
+        _source_free_spectrum(mean_field), mean_field, chemical_potential=0.0
+    )
+    hartree_fock = scf.RHF(water_rhf.mol).density_fit(auxbasis=mean_field.with_df.auxbasis)
+    expected = hartree_fock.energy_tot(mean_field.make_rdm1())
+    assert result.total == pytest.approx(expected, abs=1.0e-9)
