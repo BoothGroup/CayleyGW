@@ -841,7 +841,7 @@ def test_the_contraction_check_reaches_the_sector_realization(monkeypatch) -> No
 
 
 def test_a_refusal_under_auto_gives_the_reason_of_each_backend() -> None:
-    """When every backend refuses, the message names why the earlier ones did."""
+    """When every backend refuses, the message says why each one did."""
 
     # Block-CMV stops on the contraction ball, then Toeplitz on its positivity check.
     mapping = CayleyMap(center=0.0, scale=1.0)
@@ -852,11 +852,11 @@ def test_a_refusal_under_auto_gives_the_reason_of_each_backend() -> None:
         )
     message = str(refusal.value)
     assert message.startswith("hole sector refused at rank_floor=1e-10: toeplitz construction")
-    assert "The block-cmv backend refused first: block-cmv construction failed" in message
+    assert "The block-cmv backend also refused: block-cmv construction failed" in message
     assert "contraction ball" in message
     assert message.count("Retry with rank_floor") == 1
 
-    # One backend alone has no earlier refusal to report.
+    # One backend alone has no other refusal to report.
     with pytest.raises(RefusalError) as alone:
         SectorSelfEnergyRealization.realize(
             moments,
@@ -867,7 +867,7 @@ def test_a_refusal_under_auto_gives_the_reason_of_each_backend() -> None:
             realization_algorithm="block-cmv",
         )
     assert "contraction ball" in str(alone.value)
-    assert "refused first" not in str(alone.value)
+    assert "also refused" not in str(alone.value)
 
 
 def _marginal_arc_weight_measure():

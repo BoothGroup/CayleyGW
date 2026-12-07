@@ -256,9 +256,9 @@ class SectorSelfEnergyRealization:
         if result is None:
             error = scan_error or construction_error
             assert error is not None
-            # Under "auto" the reported error is the last backend's; say why the others refused.
+            # Under "auto" either backend's error can be the one reported; add the other's reason.
             others = "".join(
-                f" The {backend} backend refused first: {str(other).rstrip('.')}."
+                f" The {backend} backend also refused: {str(other).rstrip('.')}."
                 for backend, other in refusals
                 if other is not error
             )
