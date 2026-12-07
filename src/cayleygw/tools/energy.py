@@ -166,15 +166,16 @@ def calculate_total_energy(
         functional and the correlation energy; ``total`` is their sum.
 
     Raises:
-        ValidationError: If ``spectrum`` is not a :class:`DysonSpectrum`, its
-            physical orbitals are not orbitals of ``mean_field``, the density
+        ValidationError: If ``spectrum`` is not a :class:`DysonSpectrum`,
+            ``mean_field`` is not a converged closed-shell RHF or RKS or not the
+            one the spectrum was built from, the density
             matrix is not real, ``block_size`` is not a positive integer, or
             there is no chemical potential to use.
     """
 
     density = density_matrix(spectrum, chemical_potential=chemical_potential)
     mu = _resolved_chemical_potential(spectrum, chemical_potential)
-    hartree_fock, n_frozen = _hartree_fock_energy(mean_field, density, spectrum.problem.mo_indices)
+    hartree_fock, n_frozen = _hartree_fock_energy(mean_field, density, spectrum.problem)
     return TotalEnergyResult(
         chemical_potential=mu,
         electron_number=float(np.trace(density).real) + 2.0 * n_frozen,

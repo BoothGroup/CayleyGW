@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 import pytest
 from conftest import sector_source
+from pyscf import scf
 
 from cayleygw import (
     CayleyGW,
@@ -172,3 +175,21 @@ def test_invalid_inputs_are_refused(water_rhf) -> None:
         calculate_total_energy(
             _source_free_spectrum(water_rhf, positions=range(6)), water_rhf, chemical_potential=0.0
         )
+
+
+@pytest.mark.pyscf
+def test_a_mean_field_the_spectrum_was_not_built_from_is_refused(water_rhf) -> None:
+    spectrum = _source_free_spectrum(water_rhf)
+    stretched = water_rhf.mol.copy()
+    stretched.set_geom_(1.1 * water_rhf.mol.atom_coords(), unit="Bohr")
+    other = scf.RHF(stretched).run(verbose=0)
+    with pytest.raises(ValidationError, match="not built from mean_field"):
+        calculate_total_energy(spectrum, other, chemical_potential=0.0)
+    for unsupported in (scf.ROHF(water_rhf.mol).run(verbose=0), scf.RHF(water_rhf.mol), object()):
+        with pytest.raises(ValidationError):
+            calculate_total_energy(spectrum, unsupported, chemical_potential=0.0)
+    # The same determinant in orbitals with a complex phase is refused, not truncated.
+    phased = copy.copy(water_rhf)
+    phased.mo_coeff = np.exp(0.3j) * water_rhf.mo_coeff
+    with pytest.raises(ValidationError, match="complex orbitals"):
+        calculate_total_energy(spectrum, phased, chemical_potential=0.0)
