@@ -226,6 +226,26 @@ def test_exact_reference_errors_vanish_with_order(capsys) -> None:
     assert max(rows[7][1]) < 0.01
 
 
+def test_total_energy_and_electron_number_converge_to_the_exact_ones(capsys) -> None:
+    captured = run_example("13_total_energy.py", capsys)
+    out = captured.out
+    assert "Results: H2O/cc-pvdz G0W0@RHF electron number and total energy" in out
+    assert abs(_value_after(out, "mean-field energy") + 76.02677) < 1.0e-4
+    assert abs(_value_after(out, "electron number") - 10.00166) < 1.0e-4
+    assert abs(_value_after(out, "Galitskii-Migdal energy") + 0.40903) < 1.0e-4
+    assert abs(_value_after(out, "total energy") + 76.25465) < 1.0e-4
+    rows = {}
+    for line in out.splitlines():
+        match = re.match(r"^  (\d)\s+(\d+\.\d+)\s+(\S+)\s+(-\d+\.\d+)\s+(-?\d+\.\d+)$", line)
+        if match:
+            rows[int(match.group(1))] = (abs(float(match.group(3))), abs(float(match.group(5))))
+    assert set(rows) == {1, 3, 5, 7}
+    assert rows[1][0] > 1.0e-4 and rows[1][1] > 10.0
+    for order in (5, 7):
+        assert rows[order][0] < 1.0e-6
+        assert rows[order][1] < 0.05
+
+
 def test_large_molecule_template_on_a_small_molecule(capsys, monkeypatch, tmp_path) -> None:
     monkeypatch.chdir(tmp_path)
     captured = run_example(
