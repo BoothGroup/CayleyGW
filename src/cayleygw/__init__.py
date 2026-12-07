@@ -6,6 +6,8 @@ quasiparticle energies are the eigenvalues of the upfolded Hamiltonian.
 :class:`CayleyGW` runs the whole calculation; the steps are
 :func:`build_cayley_moments`, :func:`build_upfolded_hamiltonian`,
 :func:`diagonalize_upfolded` and :func:`extract_ip_ea`.
+:func:`calculate_total_energy` gives the electron number and the total energy of
+the result.
 :class:`ExactG0W0SelfEnergy` keeps every pole and is the reference for small
 systems.
 """
@@ -16,6 +18,12 @@ from ._helpers.types import Screening, Sector
 from ._helpers.version import __version__
 from .kernel import CayleyGW
 from .moments import build_cayley_moments
+from .tools.energy import (
+    calculate_total_energy,
+    density_matrix,
+    electron_number,
+    galitskii_migdal_energy,
+)
 from .tools.logger import enable_logging
 from .tools.reference import ExactG0W0SelfEnergy
 from .tools.spectrum import (
@@ -47,8 +55,12 @@ __all__ = [
     "build_cayley_moments",
     "build_upfolded_hamiltonian",
     "calculate_spectrum",
+    "calculate_total_energy",
+    "density_matrix",
     "diagonalize_upfolded",
+    "electron_number",
     "extract_ip_ea",
+    "galitskii_migdal_energy",
     "plot_spectrum",
     "reconstruction_test",
 ]
