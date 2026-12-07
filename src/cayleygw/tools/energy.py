@@ -18,10 +18,15 @@ energy,
 
 where :math:`d_x` and :math:`W_x` are the self-energy poles and couplings of
 both sectors. This is the contraction of the occupied Green's function with the
-virtual self-energy, counted twice, the convention of ``momentGW`` for one-shot
-:math:`G_0W_0`. Every pole is used whatever its weight and nothing is
-renormalized, so one-shot :math:`G_0W_0` does not return the reference's
-electron number. All energies are in Hartree.
+virtual self-energy, counted twice, which is what ``energy.galitskii_migdal(gf, se)``
+of ``momentGW`` returns for the same Green's function and self-energy. For the
+mean-field Green's function it equals the frequency integral of
+:math:`\mathrm{Tr}[\Sigma_c G]`. For the Dyson Green's function used here the
+integral is the mean of this sum and the matching sum over the states at or
+above :math:`\mu` and the poles below it, and the two sums are not equal.
+Every pole is used whatever its weight and nothing is renormalized, so one-shot
+:math:`G_0W_0` does not return the reference's electron number. All energies are
+in Hartree.
 """
 
 from __future__ import annotations
