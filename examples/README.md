@@ -1,6 +1,6 @@
 # Examples
 
-Twelve scripts.  The first runs a whole calculation with the `CayleyGW` kernel,
+Thirteen scripts.  The first runs a whole calculation with the `CayleyGW` kernel,
 the second takes the kernel apart into its four calls, and each later one adds
 one idea.  Every script starts with a short description of what it shows and
 a block of named controls with a one-line comment each; edit the controls and
@@ -28,6 +28,7 @@ section; `VERBOSE = 0` removes the log, and example 11 shows its styles.
 | 10 | [`10_pyscf_comparison.py`](./10_pyscf_comparison.py) | Diagonal quasiparticle energies against PySCF's `gw_exact` and `gw_cd` for one reference. | H2O / cc-pVDZ |
 | 11 | [`11_log_styles.py`](./11_log_styles.py) | One calculation under the standard and the bare log: what each shows and leaves out. | H2O / cc-pVDZ |
 | 12 | [`12_tolerances.py`](./12_tolerances.py) | Every tuning setting and safeguard below, spelled out at its default; the same result as `gw.kernel(3)`. | H2O / cc-pVDZ |
+| 13 | [`13_total_energy.py`](./13_total_energy.py) | The electron number and the total energy, Hartree-Fock functional plus Galitskii-Migdal correlation, at four conserved orders against the exact reference. | H2O / cc-pVDZ |
 
 `tests/test_examples.py` runs every script; the template runs there on a
 small molecule.

@@ -16,6 +16,10 @@ PUBLIC_NAMES = {
     "reconstruction_test",
     "calculate_spectrum",
     "plot_spectrum",
+    "calculate_total_energy",
+    "density_matrix",
+    "electron_number",
+    "galitskii_migdal_energy",
     "enable_logging",
     "ExactG0W0SelfEnergy",
     "UpfoldedDysonHamiltonian",
@@ -30,7 +34,7 @@ PUBLIC_NAMES = {
 
 
 def test_version_and_public_exports() -> None:
-    assert cayleygw.__version__ == "1.0.0"
+    assert cayleygw.__version__ == "1.0.1"
     assert len(cayleygw.__all__) == len(set(cayleygw.__all__))
     assert set(cayleygw.__all__) == PUBLIC_NAMES
     for name in cayleygw.__all__:

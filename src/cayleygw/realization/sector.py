@@ -212,6 +212,7 @@ class SectorSelfEnergyRealization:
         # If every backend fails, report a finalization error, which carries the scan.
         scan_error: RefusalError | None = None
         construction_error: RefusalError | None = None
+        refusals: list[tuple[str, RefusalError]] = []
         result: SectorSelfEnergyRealization | None = None
         with stages.stage(
             f"{sector.name.lower()} realization",
@@ -236,6 +237,7 @@ class SectorSelfEnergyRealization:
                     if error.kind != "sector":
                         raise
                     construction_error = error
+                    refusals.append((backend, error))
                     continue
                 if realization_algorithm == "auto":
                     scan = replace(scan, requested_realization_algorithm=realization_algorithm)
@@ -248,15 +250,22 @@ class SectorSelfEnergyRealization:
                     if error.kind != "sector":
                         raise
                     scan_error = scan_error or error
+                    refusals.append((backend, error))
                     continue
                 break
         if result is None:
             error = scan_error or construction_error
             assert error is not None
+            # Under "auto" either backend's error can be the one reported; add the other's reason.
+            others = "".join(
+                f" The {backend} backend also refused: {str(other).rstrip('.')}."
+                for backend, other in refusals
+                if other is not error
+            )
             raise RefusalError(
                 f"{sector.name.lower()} sector refused at rank_floor="
                 f"{_floor_text(tolerances.rank_floor)}: "
-                f"{str(error).rstrip('.')}.{_retry_advice(tolerances)}",
+                f"{str(error).rstrip('.')}.{others}{_retry_advice(tolerances)}",
                 kind="sector",
                 diagnostics=error.diagnostics,
             ) from error

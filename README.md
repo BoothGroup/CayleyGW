@@ -166,7 +166,7 @@ and `gw_cd` against it.
 
 ## Examples
 
-Twelve scripts in [`examples/`](./examples/README.md): the first runs the kernel,
+Thirteen scripts in [`examples/`](./examples/README.md): the first runs the kernel,
 the second takes it apart into its four calls, and each later one adds one
 idea.  Each opens with what it shows and its named controls.  The log they
 print is described in [`examples/logging.md`](./examples/logging.md).

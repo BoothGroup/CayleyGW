@@ -82,3 +82,9 @@ BLOCK_CMV_MOMENT_TOLERANCE = 1.0e-9
 SECTOR_REDISTRIBUTION = 0.5
 #: Bisection steps of the ``"restricted"`` closure search on the feasible-arc boundary.
 PHASE_REFINE_STEPS = 8
+
+# The total energy.
+#: Largest Frobenius norm of the imaginary part of a density matrix. A Toeplitz sector
+#: with a partly determined terminal block leaves about 1e-6, and the Hartree-Fock energy
+#: changes only at second order, by less than 1e-9 Hartree at this norm.
+DENSITY_IMAGINARY_TOLERANCE = 1.0e-5

@@ -831,12 +831,13 @@ def test_a_sector_refusal_reaches_the_caller_unchanged(
 
 @pytest.mark.pyscf
 def test_withheld_orders_receive_generic_reconstruction_thresholds(
-    lih_rhf,
+    water_rhf,
 ) -> None:
     """Orders above ``n_conserved`` get the generic threshold instead of a short array."""
 
+    # Not LiH, which has so few poles that roundoff decides whether order 3 is refused.
     moments = build_cayley_moments(
-        lih_rhf,
+        water_rhf,
         n_conserved=3,
         n_q=512,
         omega_p=1.0,
