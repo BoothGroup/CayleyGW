@@ -216,7 +216,7 @@ def test_the_cayley_energy_and_electron_number_converge_to_the_exact_ones(water_
     assert abs(reference.electron_number - 10.0) < 1.0e-2
 
     gw = CayleyGW(water_rhf, omega_p=1.0, n_q=256, native_threads=1, verbose=0)
-    gw.kernel(5)
+    gw.kernel(7)
     result = calculate_total_energy(gw.spectrum, water_rhf)
     assert result.chemical_potential == pytest.approx(mu, abs=1.0e-12)
     assert result.electron_number == pytest.approx(reference.electron_number, abs=1.0e-6)
@@ -224,7 +224,7 @@ def test_the_cayley_energy_and_electron_number_converge_to_the_exact_ones(water_
     assert electron_number(gw.spectrum) == pytest.approx(result.electron_number, abs=1.0e-12)
 
     frozen = CayleyGW(water_rhf, omega_p=1.0, n_q=256, frozen=1, native_threads=1, verbose=0)
-    frozen.kernel(5)
+    frozen.kernel(7)
     frozen_result = calculate_total_energy(frozen.spectrum, water_rhf)
     assert frozen_result.electron_number == pytest.approx(
         electron_number(frozen.spectrum) + 2.0, abs=1.0e-12
